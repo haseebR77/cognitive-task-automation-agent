@@ -1,225 +1,33 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cognitive Task Automation Agent | Plan-Driven LLM Agent</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+  <title>Cognitive Task Automation Agent — Execution Suite</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-shape bg-shape-a"></div>
-  <div class="bg-shape bg-shape-b"></div>
-  <div class="bg-shape bg-shape-c"></div>
+  <div id="root"></div>
 
-  <div class="page">
-    <header class="header">
-      <div class="header-brand">
-        <div class="logo-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-            <path d="M12 12l9-5M12 12L3 7M12 12v10" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-            <circle cx="12" cy="12" r="2.5" fill="currentColor" opacity="0.85"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <p class="eyebrow">Intelligent Execution Platform</p>
-          <h1>Cognitive Task Automation Agent</h1>
-          <p class="subtitle">A Plan-Driven LLM Agent for Intelligent Task Execution</p>
-        </div>
-      </div>
+  <!-- Optional: point the UI at a different API origin. Leave unset for same-origin. -->
+  <!-- <script>window.AGENT_API_BASE = "";</script> -->
 
-      <div class="header-meta">
-        <div class="header-actions">
-          <button type="button" class="btn-archive" id="openArchiveBtn" aria-label="Open execution archive">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h18M5 7l1 14h12l1-14M9 11h6M10 7V5a2 2 0 012-2h0a2 2 0 012 2v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Execution Archive</span>
-            <span class="archive-count hidden" id="archiveCount">0</span>
-          </button>
-          <div class="mode-badge" id="llmMode">
-            <span class="mode-dot"></span>
-            <span class="mode-text">Checking mode...</span>
-          </div>
-        </div>
-        <div class="capability-tags">
-          <span class="cap-tag cap-tag-calc"><span class="cap-dot"></span>Calculator</span>
-          <span class="cap-tag cap-tag-search"><span class="cap-dot"></span>Web Search</span>
-          <span class="cap-tag cap-tag-file"><span class="cap-dot"></span>File Reader</span>
-        </div>
-      </div>
-    </header>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 
-    <section class="flow-strip" aria-label="Agent workflow">
-      <div class="flow-track">
-        <div class="flow-step flow-step-active"><span class="flow-num">1</span><span class="flow-label">Understand</span></div>
-        <div class="flow-connector" aria-hidden="true"></div>
-        <div class="flow-step"><span class="flow-num">2</span><span class="flow-label">Plan</span></div>
-        <div class="flow-connector" aria-hidden="true"></div>
-        <div class="flow-step"><span class="flow-num">3</span><span class="flow-label">Execute</span></div>
-        <div class="flow-connector" aria-hidden="true"></div>
-        <div class="flow-step"><span class="flow-num">4</span><span class="flow-label">Answer</span></div>
-      </div>
-    </section>
-
-    <main class="layout">
-      <section class="panel input-panel">
-        <div class="panel-accent panel-accent-input"></div>
-        <div class="panel-head">
-          <div class="panel-icon panel-icon-input">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          </div>
-          <div>
-            <h2>Task Composer</h2>
-            <p class="panel-desc">Define your automation request or attach a document for analysis.</p>
-          </div>
-        </div>
-
-        <form id="agentForm" class="composer-form">
-          <label for="taskInput" class="field-label">Task description</label>
-          <textarea
-            id="taskInput"
-            rows="5"
-            placeholder="e.g. Calculate 25% of 4800 and explain the result"
-          ></textarea>
-
-          <div class="upload-section">
-            <label class="field-label" for="fileInput">Document upload <span class="label-optional">optional</span></label>
-            <div class="upload-zone" id="uploadZone">
-              <input type="file" id="fileInput" accept=".txt,.pdf,.docx" hidden>
-              <div class="upload-content">
-                <div class="upload-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </div>
-                <div class="upload-copy">
-                  <p class="upload-title">Attach a document</p>
-                  <p class="upload-hint">.txt · .pdf · .docx</p>
-                </div>
-                <button type="button" class="btn-browse" id="browseBtn">Browse</button>
-              </div>
-            </div>
-            <div class="file-preview hidden" id="filePreview">
-              <div class="file-preview-info">
-                <span class="file-preview-icon" aria-hidden="true">📄</span>
-                <span class="file-preview-name" id="fileSelected"></span>
-              </div>
-              <button type="button" class="btn-remove-file" id="removeFileBtn" title="Remove file">Remove</button>
-            </div>
-          </div>
-
-          <button type="submit" class="btn-primary" id="runBtn">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="btn-text">Execute Agent</span>
-            <span class="btn-loader hidden" id="btnLoader"></span>
-          </button>
-        </form>
-
-        <div class="examples">
-          <span class="examples-label">Quick examples</span>
-          <div class="chip-row">
-            <button type="button" class="chip" data-example="Calculate 25% of 4800 and explain the result">
-              <span class="chip-dot chip-dot-calc"></span> Calculator
-            </button>
-            <button type="button" class="chip" data-example="Search the web for benefits of AI agents">
-              <span class="chip-dot chip-dot-search"></span> Web search
-            </button>
-            <button type="button" class="chip" data-example="Make a plan for completing my assignment">
-              <span class="chip-dot chip-dot-plan"></span> Planning
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel results-panel">
-        <div class="panel-accent panel-accent-results"></div>
-        <div class="results-header">
-          <div class="panel-head panel-head-compact">
-            <div class="panel-icon panel-icon-results">
-              <svg viewBox="0 0 24 24" fill="none"><path d="M9 5H5a2 2 0 00-2 2v10a2 2 0 002 2h4M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>
-            <div>
-              <h2>Execution Console</h2>
-              <p class="panel-desc" id="resultMeta">Awaiting agent execution</p>
-            </div>
-          </div>
-          <span class="status-badge hidden" id="statusBadge"></span>
-        </div>
-
-        <div class="panel-body results-body">
-        <div id="emptyState" class="empty-state">
-          <div class="empty-glow" aria-hidden="true"></div>
-          <div class="empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 64 64" fill="none"><rect x="8" y="12" width="48" height="40" rx="8" stroke="currentColor" stroke-width="2" opacity="0.2"/><path d="M20 28h24M20 36h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity="0.45"/><circle cx="44" cy="44" r="12" stroke="currentColor" stroke-width="2" opacity="0.35"/><path d="M44 38v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.5"/></svg>
-          </div>
-          <h3>Execution Console Ready</h3>
-          <p>Submit a task to view intent analysis, strategic plan, step log, tools, and the agent response.</p>
-        </div>
-
-        <div id="resultsContent" class="results-content hidden">
-          <div class="results-grid">
-            <div class="result-block result-block-intent">
-              <h3><span class="section-num">01</span> Intent Analysis</h3>
-              <p id="intentText" class="result-text intent-box"></p>
-            </div>
-
-            <div class="result-block result-block-tools">
-              <h3><span class="section-num">02</span> Tools Used</h3>
-              <div id="toolsUsed" class="tools-row"></div>
-            </div>
-
-            <div class="result-block result-block-plan">
-              <h3><span class="section-num">03</span> Strategic Plan</h3>
-              <ol id="planList" class="plan-list"></ol>
-            </div>
-
-            <div class="result-block result-block-steps">
-              <h3><span class="section-num">04</span> Step Execution Log</h3>
-              <div id="stepsContainer" class="steps-container"></div>
-            </div>
-
-            <div class="result-block final-block result-block-answer">
-              <h3><span class="section-num">05</span> Agent Response</h3>
-              <div id="finalAnswer" class="final-answer"></div>
-            </div>
-          </div>
-        </div>
-        </div>
-      </section>
-    </main>
-
-    <div class="archive-backdrop hidden" id="archiveBackdrop"></div>
-    <aside class="archive-drawer hidden" id="archiveDrawer" aria-hidden="true">
-      <div class="archive-drawer-head">
-        <div class="panel-head panel-head-compact">
-          <div class="panel-icon panel-icon-history">
-            <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 3M3 12a9 9 0 101.5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <div>
-            <h2>Execution Archive</h2>
-            <p class="panel-desc">Saved task runs from SQLite</p>
-          </div>
-        </div>
-        <div class="archive-actions">
-          <button type="button" class="btn-ghost" id="refreshHistory">Refresh</button>
-          <button type="button" class="btn-close" id="closeArchiveBtn" aria-label="Close archive">&times;</button>
-        </div>
-      </div>
-      <div class="archive-drawer-body">
-        <div id="historyList" class="history-list">
-          <p class="muted">Loading history...</p>
-        </div>
-      </div>
-    </aside>
-
-    <footer class="footer">
-      <span>Cognitive Task Automation Agent — A Plan-Driven LLM Agent for Intelligent Task Execution</span>
-      <span class="footer-dot">·</span>
-      <span>FastAPI · SQLite · ReAct-Style Pipeline</span>
-    </footer>
-  </div>
-
-  <script src="/static/script.js"></script>
+  <script src="/static/agent-engine.js"></script>
+  <script src="/static/data.js"></script>
+  <script src="/static/reminders.js"></script>
+  <script src="/static/api.js"></script>
+  <script type="text/babel" src="/static/preferences.jsx"></script>
+  <script type="text/babel" src="/static/charts.jsx"></script>
+  <script type="text/babel" src="/static/components.jsx"></script>
+  <script type="text/babel" src="/static/shell.jsx"></script>
+  <script type="text/babel" src="/static/reminder-ui.jsx"></script>
+  <script type="text/babel" src="/static/pages.jsx"></script>
+  <script type="text/babel" src="/static/pages2.jsx"></script>
+  <script type="text/babel" src="/static/app.jsx"></script>
 </body>
 </html>

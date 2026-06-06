@@ -6,6 +6,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from app.agent.prompts import EXECUTOR_SUMMARY_PROMPT, PLANNER_SYSTEM_PROMPT, PLANNER_USER_TEMPLATE
+from app.tools.reminder import is_reminder_request
 
 load_dotenv()
 
@@ -32,6 +33,8 @@ class LLMClient:
         return "openai" if self.use_openai else "fallback"
 
     def generate_plan(self, user_input: str, has_file: bool = False) -> dict[str, Any]:
+        if is_reminder_request(user_input):
+            return self._fallback_plan(user_input, has_file)
         if self.use_openai and self._client:
             return self._openai_plan(user_input, has_file)
         return self._fallback_plan(user_input, has_file)
@@ -155,6 +158,18 @@ class LLMClient:
                 "escalate": False,
             }
 
+        if is_reminder_request(user_input):
+            return {
+                "intent": "Schedule a timed reminder",
+                "steps": [
+                    "Understand what the user wants to be reminded about",
+                    "Schedule the reminder with the Reminder Tool",
+                    "Confirm the reminder details to the user",
+                ],
+                "tools": ["none", "reminder", "none"],
+                "escalate": False,
+            }
+
         if any(k in lower for k in ("plan for", "make a plan", "assignment", "schedule")):
             return {
                 "intent": "Create a structured plan for the user's goal",
@@ -235,6 +250,13 @@ class LLMClient:
                 return f"Document Summary:\n\n{points_text}"
             return f"Document Analysis:\n\n{doc_text[:1200]}"
 
+        if "reminder" in outputs:
+            return (
+                "Reminder set.\n\n"
+                f"{outputs['reminder']}\n\n"
+                "Keep this tab open (or allow browser notifications) to hear the alert when it fires."
+            )
+
         if any(k in lower for k in ("plan for", "make a plan", "assignment")):
             topic = user_input.replace("make a plan for", "").replace("plan for", "").strip(" :?.")
             return (
@@ -243,7 +265,8 @@ class LLMClient:
                 "2. Break the work into research, drafting, and revision phases\n"
                 "3. Set milestones with realistic deadlines\n"
                 "4. Gather references and supporting materials\n"
-                "5. Draft, proofread, and submit before the deadline"
+                "5. Draft, proofread, and submit before the deadline\n\n"
+                "Step reminders will alert you on a timer with sound and notifications."
             )
 
         if "previous task" in lower or "tools were used" in lower:

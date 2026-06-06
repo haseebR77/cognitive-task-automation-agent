@@ -1,4 +1,5 @@
 import json
+import time
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -9,6 +10,7 @@ from app.agent.prompts import ESCALATION_MESSAGE
 from app.database.db import create_task, log_tool_usage, save_uploaded_file, update_task
 from app.tools.calculator import run_calculator
 from app.tools.file_reader import run_file_reader
+from app.tools.reminder import run_reminder
 from app.tools.web_search import run_web_search
 
 
@@ -26,6 +28,7 @@ class TaskExecutor:
         file_content: str | None = None,
         filename: str | None = None,
     ) -> dict[str, Any]:
+        started = time.time()
         has_file = bool(file_content and file_content.strip())
         plan_data = self.planner.create_plan(user_input, has_file)
 
@@ -48,6 +51,9 @@ class TaskExecutor:
                 tools_used=[],
                 final_answer=ESCALATION_MESSAGE,
                 status="escalated",
+                started=started,
+                escalation_reason=plan_data.get("escalate_reason")
+                or "The request needs human review before the agent can proceed.",
             )
 
         steps_log: list[dict] = []
@@ -94,6 +100,7 @@ class TaskExecutor:
             tools_used,
             final_answer,
             status="completed",
+            started=started,
         )
 
     def _execute_tool(
@@ -114,6 +121,10 @@ class TaskExecutor:
             output = run_file_reader(file_content, user_input)
             return output, f"file content ({len(file_content)} chars)"
 
+        if tool == "reminder":
+            output = run_reminder(user_input)
+            return output, user_input
+
         return f"Unknown tool: {tool}", tool
 
     def _finalize(
@@ -125,8 +136,22 @@ class TaskExecutor:
         tools_used: list,
         final_answer: str,
         status: str,
+        *,
+        started: float,
+        escalation_reason: str | None = None,
     ) -> dict[str, Any]:
-        update_task(self.db, task_id, final_answer, status)
+        duration_ms = max(int((time.time() - started) * 1000), 1)
+        update_task(
+            self.db,
+            task_id,
+            final_answer,
+            status,
+            intent=plan_data.get("intent", ""),
+            steps=steps_log,
+            tools_used=tools_used,
+            escalation_reason=escalation_reason,
+            duration_ms=duration_ms,
+        )
 
         return {
             "task_id": task_id,
@@ -137,30 +162,87 @@ class TaskExecutor:
             "tools_used": tools_used,
             "final_answer": final_answer,
             "status": status,
+            "escalation_reason": escalation_reason,
+            "duration_ms": duration_ms,
+            "created_at": None,
             "llm_mode": plan_data.get("llm_mode", self.llm.mode),
         }
 
 
-def serialize_task(task) -> dict[str, Any]:
-    plan = []
-    if task.plan:
+def _load_json_list(value) -> list:
+    if not value:
+        return []
+    try:
+        data = json.loads(value)
+        return data if isinstance(data, list) else []
+    except json.JSONDecodeError:
+        return []
+
+
+def _reconstruct_steps(task) -> list[dict[str, Any]]:
+    stored = _load_json_list(task.steps_json)
+    if stored:
+        return stored
+
+    plan = _load_json_list(task.plan)
+    if not plan and task.plan:
+        plan = [task.plan]
+
+    tool_logs = sorted(task.tool_logs, key=lambda log: log.id)
+    steps: list[dict[str, Any]] = []
+    log_idx = 0
+    for i, desc in enumerate(plan):
+        step = {
+            "step_number": i + 1,
+            "description": desc,
+            "tool": None,
+            "output": "Reasoning step completed.",
+        }
+        if log_idx < len(tool_logs):
+            log = tool_logs[log_idx]
+            step["tool"] = log.tool_name
+            step["output"] = log.tool_output or ""
+            log_idx += 1
+        steps.append(step)
+    return steps
+
+
+def serialize_task_for_ui(task) -> dict[str, Any]:
+    plan = _load_json_list(task.plan)
+    if not plan and task.plan:
         try:
             plan = json.loads(task.plan)
         except json.JSONDecodeError:
             plan = [task.plan]
 
+    steps = _reconstruct_steps(task)
+    tools_used = _load_json_list(task.tools_used_json)
+    if not tools_used:
+        tools_used = list(dict.fromkeys(
+            log.tool_name for log in sorted(task.tool_logs, key=lambda item: item.id)
+        ))
+
     return {
-        "id": task.id,
+        "task_id": task.id,
         "user_input": task.user_input,
+        "intent": task.intent or "",
         "plan": plan,
-        "final_answer": task.final_answer,
+        "steps": steps,
+        "tools_used": tools_used,
+        "final_answer": task.final_answer or "",
         "status": task.status,
+        "escalation_reason": task.escalation_reason,
+        "duration_ms": task.duration_ms or 1500,
         "created_at": task.created_at.isoformat() if task.created_at else None,
     }
 
 
+def serialize_task(task) -> dict[str, Any]:
+    return serialize_task_for_ui(task)
+
+
 def serialize_task_detail(task) -> dict[str, Any]:
-    data = serialize_task(task)
+    data = serialize_task_for_ui(task)
     data["tool_logs"] = [
         {
             "id": log.id,
@@ -181,3 +263,27 @@ def serialize_task_detail(task) -> dict[str, Any]:
         for f in task.files
     ]
     return data
+
+
+def compute_stats(tasks: list) -> dict[str, Any]:
+    total = len(tasks)
+    completed = sum(1 for t in tasks if t.status == "completed")
+    escalated = sum(1 for t in tasks if t.status == "escalated")
+    tools_invoked = 0
+    step_count = 0
+    for task in tasks:
+        tools = _load_json_list(task.tools_used_json)
+        if not tools:
+            tools = [log.tool_name for log in task.tool_logs]
+        tools_invoked += len(tools)
+        steps = _reconstruct_steps(task)
+        step_count += len(steps)
+
+    return {
+        "total": total,
+        "completed": completed,
+        "escalated": escalated,
+        "success_rate": round((completed / total) * 100) if total else 0,
+        "tools_invoked": tools_invoked,
+        "avg_steps": round(step_count / total, 1) if total else 0,
+    }

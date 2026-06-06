@@ -17,6 +17,7 @@ venv/
 
 # Runtime data
 tasks.db
+agent_tasks.db
 uploads/*
 !uploads/.gitkeep
 
